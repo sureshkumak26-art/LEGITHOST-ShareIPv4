@@ -3710,29 +3710,32 @@ def bootstrap_controller() -> None:
                 pass
         # Note: No default admin user is seeded from .env. The first registered user becomes superadmin.
 
-        # Ensure gateway WG key & interface on Linux and sync active peers
-        wg_key_path = Path(settings.wg_private_key_path)
-        wg_key_path.parent.mkdir(parents=True, exist_ok=True)
-        if not wg_key_path.exists():
-            gw_priv, _ = generate_wireguard_keypair()
-            wg_key_path.write_text(gw_priv, encoding="utf-8")
-        gw_mgr = WireGuardGatewayManager(settings.wg_interface, settings.wg_listen_port)
-        if gw_mgr.ensure_interface(str(wg_key_path), f"{settings.wg_gateway_tunnel_ip}/16"):
-            active_rows = db.execute(
-                select(Node.wg_public_key, Node.tunnel_ip, IPAddress.ip_address)
-                .join(Deployment, Deployment.node_id == Node.id)
-                .join(IPAddress, Deployment.ip_id == IPAddress.id)
-                .where(
-                    Deployment.status.in_(("configuring", "active")),
-                    Deployment.transport_requested.in_(("auto", "wireguard")),
-                    Node.wg_public_key.is_not(None),
-                )
-            ).all()
-            for wg_pub, tun_ip, pub_ip in active_rows:
-                try:
-                    gw_mgr.sync_peer(wg_pub, tun_ip, [pub_ip])
-                except Exception as exc:
-                    logger.warning("Gateway peer sync warning: %s", exc)
+        # Network changes are opt-in. A normal controller install must not alter host routing.
+        if os.getenv("ATYRO_NETWORK_AUTOCONFIG", "false").strip().lower() in {"1", "true", "yes"}:
+            wg_key_path = Path(settings.wg_private_key_path)
+            wg_key_path.parent.mkdir(parents=True, exist_ok=True)
+            if not wg_key_path.exists():
+                gw_priv, _ = generate_wireguard_keypair()
+                wg_key_path.write_text(gw_priv, encoding="utf-8")
+            gw_mgr = WireGuardGatewayManager(settings.wg_interface, settings.wg_listen_port)
+            if gw_mgr.ensure_interface(str(wg_key_path), f"{settings.wg_gateway_tunnel_ip}/16"):
+                active_rows = db.execute(
+                    select(Node.wg_public_key, Node.tunnel_ip, IPAddress.ip_address)
+                    .join(Deployment, Deployment.node_id == Node.id)
+                    .join(IPAddress, Deployment.ip_id == IPAddress.id)
+                    .where(
+                        Deployment.status.in_(("configuring", "active")),
+                        Deployment.transport_requested.in_(("auto", "wireguard")),
+                        Node.wg_public_key.is_not(None),
+                    )
+                ).all()
+                for wg_pub, tun_ip, pub_ip in active_rows:
+                    try:
+                        gw_mgr.sync_peer(wg_pub, tun_ip, [pub_ip])
+                    except Exception as exc:
+                        logger.warning("Gateway peer sync warning: %s", exc)
+        else:
+            logger.info("Host network auto-configuration is disabled.")
 
 
 ACTIVE_TLS_GATEWAY: Optional["Layer3TLSGateway"] = None
@@ -3744,7 +3747,7 @@ async def lifespan(_: FastAPI):
     bootstrap_controller()
     tls_task = None
     gw: Optional[Layer3TLSGateway] = None
-    if os.name == "posix" and Path("/dev/net/tun").exists():
+    if os.name == "posix" and Path("/dev/net/tun").exists() and os.getenv("ATYRO_TLS_GATEWAY_ENABLED", "false").strip().lower() in {"1", "true", "yes"}:
         gw = Layer3TLSGateway(
             settings.tls_gateway_host,
             settings.tls_gateway_port,
