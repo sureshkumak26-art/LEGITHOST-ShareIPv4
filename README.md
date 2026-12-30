@@ -8,9 +8,29 @@ LEGITHOST ShareIPv4 is an extension to the existing FastAPI IPv4 control plane. 
 
 - Existing IPv4 controller, provider, pool, node, enrollment and deployment features remain the foundation.
 - ShareIPv4 backend API is added in shareipv4.py.
-- The integration patcher adds its router and worker expiry hook to main.py.
-- Gateway packet forwarding is opt-in and defaults to disabled.
-- The embedded dashboard UI for ShareIPv4 is the next development step; the API can be tested first.
+- `main.py` loads the private project `.env`, registers the ShareIPv4 router, and reconciles committed state from the worker.
+- Gateway packet forwarding is opt-in and defaults to disabled. Database changes are committed before nftables reconciliation; periodic worker reconciliation repairs drift and skips unchanged rulesets.
+- A responsive customer portal is served at `/shareipv4`; it supports endpoint creation, listing, copy, enable/disable, delete and expiry visibility.
+
+## One-click Ubuntu 22.04 installation
+
+From an existing checkout, run:
+
+```bash
+sudo bash install.sh
+```
+
+Or install from the repository in one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sureshkumak26-art/LEGITHOST-ShareIPv4/feature/one-click-installer/install.sh | sudo bash
+```
+
+The installer creates a Python virtual environment, installs requirements, prepares a private `.env`, installs and enables the LEGITHOST controller and worker systemd services, and checks the dashboard over HTTP. It preserves existing application settings, creates runtime cryptographic keys on first startup, and does not print secrets.
+
+**Safety defaults:** ShareIPv4 forwarding, host network auto-configuration, and the TLS tunnel gateway remain disabled. The installer does not change UFW or provider firewall rules. Open the configured controller TCP port in your provider firewall only when you intend to expose the dashboard.
+
+The first registered account becomes the superadmin. Keep the `.env` file and `data/` directory private.
 
 ## Install / integrate
 
@@ -19,7 +39,7 @@ On Ubuntu 22.04, from the repository directory:
     python3 -m venv .venv
     . .venv/bin/activate
     pip install -r requirements.txt
-    python3 scripts/enable_shareipv4.py
+    python3 scripts/enable_shareipv4.py  # safe/idempotent on already integrated checkouts
     python3 -m py_compile main.py shareipv4.py
 
 Keep the real .env private. Use .env.example as a template. Do not commit passwords, tokens, keys, certificates, or database files.
@@ -48,6 +68,9 @@ Read docs/SHAREIPV4_SETUP.md before enabling the gateway. The gateway must own o
 
 ## ShareIPv4 endpoints
 
+- GET /shareipv4 — customer portal page
+- GET /shareipv4/admin — admin-only gateway setup page
+- GET /api/v1/shareipv4/status — authenticated gateway readiness summary
 - GET /api/v1/shareipv4
 - POST /api/v1/shareipv4
 - PATCH /api/v1/shareipv4/{mapping_id}

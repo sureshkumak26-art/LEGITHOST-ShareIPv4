@@ -45,6 +45,7 @@ import uuid
 from abc import ABC, abstractmethod
 from collections import deque
 from contextlib import asynccontextmanager
+from dotenv import load_dotenv
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from pathlib import Path
@@ -79,6 +80,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("atyro")
+
+# Load the private project .env for both Pydantic settings and extensions using os.getenv.
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 __version__ = "1.0.0"
 
@@ -2137,7 +2141,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <span class="kbd">⌘ K</span>
         </button>
 
-        <div class="nav-group">Platform</div>
+        <div class="nav-group customer-nav hidden" id="customer-ip-nav">My IP Services</div>
+        <a class="nav-btn customer-nav hidden" id="customer-my-ips" href="/shareipv4" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
+          My IPs · View Endpoints
+        </a>
+        <a class="nav-btn customer-nav hidden" id="customer-manage-ips" href="/shareipv4" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="3"/></svg>
+          Manage ShareIPv4
+        </a>
+        <div class="nav-group admin-share-nav">Platform</div>
         <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           Dashboard
@@ -2150,7 +2163,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
           IP Inventory
         </button>
-        <button class="nav-btn" data-tab="nodes" onclick="switchTab('nodes')">
+        <button class="nav-btn admin-share-nav" data-tab="nodes" onclick="switchTab('nodes')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/></svg>
           VPS / Nodes
         </button>
@@ -2175,7 +2188,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           My Profile
         </button>
 
-        <div class="nav-group">System</div>
+        <div class="nav-group admin-share-nav">ShareIPv4 Gateway</div>
+        <button class="nav-btn admin-share-nav" type="button" onclick="window.open('/shareipv4/admin','_blank')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg>
+          ShareIPv4 Setup
+        </button>
+        <button class="nav-btn admin-share-nav" type="button" onclick="switchTab('nodes')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/></svg>
+          Node Setup
+        </button>
+        <div class="nav-group admin-share-nav">System</div>
         <button class="nav-btn" data-tab="audit" onclick="switchTab('audit')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           Audit &amp; Backups
@@ -2738,13 +2760,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="mobile-sheet-body">
         <div style="width:36px;height:4px;background:var(--border-strong);border-radius:999px;margin:0 auto 14px;"></div>
         <div style="display:grid;gap:8px;">
-          <button class="btn btn-secondary" onclick="switchTab('nodes');toggleMoreSheet(false)">VPS / Nodes</button>
-          <button class="btn btn-secondary" onclick="switchTab('deployments');toggleMoreSheet(false)">Deployments History</button>
-          <button class="btn btn-secondary" onclick="switchTab('providers');toggleMoreSheet(false)">Providers &amp; Routing</button>
-          <button class="btn btn-secondary" onclick="switchTab('users');toggleMoreSheet(false)">Users</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('nodes');toggleMoreSheet(false)">VPS / Nodes</button>
+          <button class="btn btn-secondary" onclick="window.location.href='/shareipv4'">My IPs / Manage ShareIPv4</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="window.location.href='/shareipv4/admin'">ShareIPv4 Gateway Setup</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('deployments');toggleMoreSheet(false)">Deployments History</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('providers');toggleMoreSheet(false)">Providers &amp; Routing</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('users');toggleMoreSheet(false)">Users</button>
           <button class="btn btn-secondary" onclick="switchTab('profile');toggleMoreSheet(false)">My Profile</button>
-          <button class="btn btn-secondary" onclick="switchTab('audit');toggleMoreSheet(false)">Audit Logs &amp; Backups</button>
-          <button class="btn btn-secondary" onclick="switchTab('settings');toggleMoreSheet(false)">Admin Settings</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('audit');toggleMoreSheet(false)">Audit Logs &amp; Backups</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('settings');toggleMoreSheet(false)">Admin Settings</button>
           <button class="btn btn-danger" onclick="logout()">Logout</button>
         </div>
       </div>
@@ -2923,6 +2947,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("user-avatar").textContent=(u.username||"A")[0].toUpperCase();
       const isCust=u.role==="customer";
       const adminTabs=new Set(["overview","deploy","inventory","nodes","deployments","providers","users","audit","settings"]);
+      document.querySelectorAll(".customer-nav").forEach(el=>el.classList.toggle("hidden", !isCust));
+      document.querySelectorAll(".admin-share-nav").forEach(el=>el.classList.toggle("hidden", isCust));
       document.querySelectorAll(".nav-btn[data-tab],.m-nav-btn[data-tab]").forEach(b=>{
         if(adminTabs.has(b.dataset.tab)) b.classList.toggle("hidden", isCust);
       });
@@ -3684,29 +3710,32 @@ def bootstrap_controller() -> None:
                 pass
         # Note: No default admin user is seeded from .env. The first registered user becomes superadmin.
 
-        # Ensure gateway WG key & interface on Linux and sync active peers
-        wg_key_path = Path(settings.wg_private_key_path)
-        wg_key_path.parent.mkdir(parents=True, exist_ok=True)
-        if not wg_key_path.exists():
-            gw_priv, _ = generate_wireguard_keypair()
-            wg_key_path.write_text(gw_priv, encoding="utf-8")
-        gw_mgr = WireGuardGatewayManager(settings.wg_interface, settings.wg_listen_port)
-        if gw_mgr.ensure_interface(str(wg_key_path), f"{settings.wg_gateway_tunnel_ip}/16"):
-            active_rows = db.execute(
-                select(Node.wg_public_key, Node.tunnel_ip, IPAddress.ip_address)
-                .join(Deployment, Deployment.node_id == Node.id)
-                .join(IPAddress, Deployment.ip_id == IPAddress.id)
-                .where(
-                    Deployment.status.in_(("configuring", "active")),
-                    Deployment.transport_requested.in_(("auto", "wireguard")),
-                    Node.wg_public_key.is_not(None),
-                )
-            ).all()
-            for wg_pub, tun_ip, pub_ip in active_rows:
-                try:
-                    gw_mgr.sync_peer(wg_pub, tun_ip, [pub_ip])
-                except Exception as exc:
-                    logger.warning("Gateway peer sync warning: %s", exc)
+        # Network changes are opt-in. A normal controller install must not alter host routing.
+        if os.getenv("ATYRO_NETWORK_AUTOCONFIG", "false").strip().lower() in {"1", "true", "yes"}:
+            wg_key_path = Path(settings.wg_private_key_path)
+            wg_key_path.parent.mkdir(parents=True, exist_ok=True)
+            if not wg_key_path.exists():
+                gw_priv, _ = generate_wireguard_keypair()
+                wg_key_path.write_text(gw_priv, encoding="utf-8")
+            gw_mgr = WireGuardGatewayManager(settings.wg_interface, settings.wg_listen_port)
+            if gw_mgr.ensure_interface(str(wg_key_path), f"{settings.wg_gateway_tunnel_ip}/16"):
+                active_rows = db.execute(
+                    select(Node.wg_public_key, Node.tunnel_ip, IPAddress.ip_address)
+                    .join(Deployment, Deployment.node_id == Node.id)
+                    .join(IPAddress, Deployment.ip_id == IPAddress.id)
+                    .where(
+                        Deployment.status.in_(("configuring", "active")),
+                        Deployment.transport_requested.in_(("auto", "wireguard")),
+                        Node.wg_public_key.is_not(None),
+                    )
+                ).all()
+                for wg_pub, tun_ip, pub_ip in active_rows:
+                    try:
+                        gw_mgr.sync_peer(wg_pub, tun_ip, [pub_ip])
+                    except Exception as exc:
+                        logger.warning("Gateway peer sync warning: %s", exc)
+        else:
+            logger.info("Host network auto-configuration is disabled.")
 
 
 ACTIVE_TLS_GATEWAY: Optional["Layer3TLSGateway"] = None
@@ -3718,7 +3747,7 @@ async def lifespan(_: FastAPI):
     bootstrap_controller()
     tls_task = None
     gw: Optional[Layer3TLSGateway] = None
-    if os.name == "posix" and Path("/dev/net/tun").exists():
+    if os.name == "posix" and Path("/dev/net/tun").exists() and os.getenv("ATYRO_TLS_GATEWAY_ENABLED", "false").strip().lower() in {"1", "true", "yes"}:
         gw = Layer3TLSGateway(
             settings.tls_gateway_host,
             settings.tls_gateway_port,
@@ -3761,6 +3790,21 @@ app = FastAPI(
     docs_url="/docs" if settings.env == "development" else None,
     redoc_url="/redoc" if settings.env == "development" else None,
     openapi_url="/openapi.json" if settings.env == "development" else None,
+)
+
+
+# LEGITHOST ShareIPv4 API extension
+from shareipv4 import install_shareipv4, expire_shareipv4_cycle, reconcile_shareipv4
+
+install_shareipv4(
+    app=app,
+    Base=Base,
+    get_db=get_db,
+    require_role=require_role,
+    get_current_admin=get_current_admin,
+    AdminUser=AdminUser,
+    Customer=Customer,
+    record_audit=record_audit,
 )
 
 _AUTH_RATE_BUCKETS: dict[str, list[float]] = {}
@@ -6389,6 +6433,10 @@ def trigger_backup(db: Session = Depends(get_db), admin: AdminUser = Depends(req
 
 def run_worker_cycle(db: Session) -> dict[str, int]:
     now = _utcnow()
+    try:
+        expire_shareipv4_cycle(db)
+    except Exception as exc:
+        logger.warning("ShareIPv4 expiry cycle failed: %s", exc)
     cutoff = now - datetime.timedelta(seconds=settings.heartbeat_timeout_seconds)
     stale_nodes = 0
     for node in db.scalars(select(Node).where(Node.status == "online")).all():
@@ -6455,6 +6503,12 @@ def run_worker_cycle(db: Session) -> dict[str, int]:
             ip_o.released_at = now
             ip_o.version += 1
     db.commit()
+    # Reconcile only after the worker transaction is committed. The reconciler uses
+    # a ruleset signature to avoid rewriting nftables when nothing has changed.
+    try:
+        reconcile_shareipv4(db)
+    except Exception as exc:
+        logger.warning("ShareIPv4 gateway reconciliation failed: %s", exc)
     return {"stale_nodes_marked": stale_nodes, "expired_tokens_cleaned": expired_tokens, "expired_or_quota_released": expired_or_over}
 
 
