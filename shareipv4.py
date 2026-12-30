@@ -255,6 +255,8 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         row = db.get(PortMapping, mapping_id)
         if not row or (customer_id and row.customer_id != customer_id):
             raise HTTPException(status_code=404, detail="Mapping not found")
+        if body.enabled and row.expires_at <= _now():
+            raise HTTPException(status_code=410, detail="Mapping has expired; create a new mapping")
         row.status = "active" if body.enabled else "disabled"
         db.flush()
         result = _reconcile(db)
