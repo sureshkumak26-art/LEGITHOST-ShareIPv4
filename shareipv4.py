@@ -21,6 +21,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 
 TABLE = "legithost_shareipv4"
+_EXPIRE_HANDLER = None
 _IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 
 
@@ -90,6 +91,7 @@ def _validate_gateway(cfg: dict) -> None:
 
 
 def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, AdminUser, Customer, record_audit) -> None:
+    global _EXPIRE_HANDLER
     """Register ShareIPv4 ORM model and API routes on the existing controller app."""
 
     class PortMapping(Base):
@@ -319,6 +321,18 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
     def admin_reconcile(user=Depends(require_role("superadmin")), db: Session = Depends(db_session)):
         return _reconcile(db)
 
+    def _expire_cycle(db: Session) -> int:
+        rows = list(db.scalars(select(PortMapping).where(
+            PortMapping.status == "active", PortMapping.expires_at <= _now()
+        )).all())
+        for expired in rows:
+            expired.status = "expired"
+        if rows and _config()["enabled"]:
+            _reconcile(db)
+        return len(rows)
+
+    _EXPIRE_HANDLER = _expire_cycle
+
     # Ensure this new model table exists even if the controller's bootstrap ran earlier.
     gen = get_db()
     db = next(gen)
@@ -331,10 +345,7 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
 
 
 def expire_shareipv4_cycle(db: Session) -> int:
-    """Expire mappings during the existing controller worker cycle."""
-    # The model is registered on Base after install_shareipv4 runs. Find it by table.
-    model = next((m for m in Base.registry.mappers if m.local_table.name == "shareipv4_mappings"), None) if "Base" in globals() else None
-    # This function is rebound below by install_shareipv4 to avoid importing main.py.
-    if model is None:
+    """Expire ShareIPv4 mappings during the existing controller worker cycle."""
+    if _EXPIRE_HANDLER is None:
         return 0
-    return 0
+    return _EXPIRE_HANDLER(db)
