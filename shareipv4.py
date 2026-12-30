@@ -6,6 +6,7 @@ Only the dedicated inet legithost_shareipv4 table is managed.
 """
 
 import datetime as dt
+import hashlib
 import ipaddress
 import os
 import re
@@ -21,6 +22,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 TABLE = "legithost_shareipv4"
 _EXPIRE_HANDLER = None
+_RECONCILE_HANDLER = None
 _IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 
 
@@ -161,13 +163,27 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         except ValueError:
             raise HTTPException(status_code=503, detail="Invalid gateway public IPv4")
         rows = [r for r in _active_rows(db) if r.public_ipv4 == public]
-        # Rebuild only our own dedicated table in one nftables transaction.
+        # A stable signature makes periodic worker reconciliation a no-op when
+        # the desired mappings have not changed, avoiding needless nft table rebuilds.
+        signature_data = "\n".join([
+            public,
+            cfg["interface"],
+            *[
+                f"{r.id}|{r.protocol}|{r.public_port}|{r.target_ipv4}|{r.target_port}"
+                for r in rows
+            ],
+        ])
+        signature = hashlib.sha256(signature_data.encode("utf-8")).hexdigest()
+        table_comment = f"legithost-shareipv4:{signature}"
         exists = subprocess.run(["nft", "list", "table", "inet", TABLE], capture_output=True, text=True)
+        if exists.returncode == 0 and table_comment in exists.stdout:
+            return {"applied_mappings": len(rows), "table": TABLE, "changed": False}
+        # Replace only our dedicated table in one nftables transaction.
         lines = []
         if exists.returncode == 0:
             lines.append(f"delete table inet {TABLE}")
         lines.extend([
-            f"add table inet {TABLE}",
+            f'add table inet {TABLE} {{ comment "{table_comment}"; }}',
             f"add chain inet {TABLE} prerouting {{ type nat hook prerouting priority -100; policy accept; }}",
             f"add chain inet {TABLE} forward {{ type filter hook forward priority 0; policy accept; }}",
             f'add rule inet {TABLE} forward ct state established,related accept',
@@ -184,7 +200,7 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
                                 capture_output=True, text=True)
         if result.returncode != 0:
             raise HTTPException(status_code=503, detail=f"nftables reconciliation failed: {result.stderr[-500:]}")
-        return {"applied_mappings": len(rows), "table": TABLE}
+        return {"applied_mappings": len(rows), "table": TABLE, "changed": True}
 
     @router.get("")
     def list_my_mappings(user=Depends(get_current_admin), db: Session = Depends(db_session)):
@@ -236,7 +252,6 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         db.add(row)
         try:
             db.flush()
-            result = _reconcile(db)
             record_audit(db, actor_type="customer", actor_id=user.id, actor_name=user.username,
                          action="shareipv4.create", resource_type="shareipv4_mapping",
                          resource_id=row.id, details=_mapping_out(row),
@@ -246,6 +261,13 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
             db.rollback()
             raise
         db.refresh(row)
+        try:
+            result = _reconcile(db)
+        except HTTPException as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Mapping was saved, but gateway reconciliation failed: {exc.detail}. Retry the admin reconcile action.",
+            ) from exc
         return {**_mapping_out(row), "gateway": result}
 
     @router.patch("/{mapping_id}")
@@ -259,13 +281,23 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
             raise HTTPException(status_code=410, detail="Mapping has expired; create a new mapping")
         row.status = "active" if body.enabled else "disabled"
         db.flush()
-        result = _reconcile(db)
         record_audit(db, actor_type="customer" if user.role == "customer" else "admin",
                      actor_id=user.id, actor_name=user.username, action="shareipv4.update",
                      resource_type="shareipv4_mapping", resource_id=row.id,
                      details={"status": row.status},
                      ip_address=request.client.host if request.client else None)
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        try:
+            result = _reconcile(db)
+        except HTTPException as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Mapping change was saved, but gateway reconciliation failed: {exc.detail}. Retry the admin reconcile action.",
+            ) from exc
         return {**_mapping_out(row), "gateway": result}
 
     @router.delete("/{mapping_id}")
@@ -278,12 +310,22 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         mapping_id_saved = row.id
         db.delete(row)
         db.flush()
-        result = _reconcile(db)
         record_audit(db, actor_type="customer" if user.role == "customer" else "admin",
                      actor_id=user.id, actor_name=user.username, action="shareipv4.delete",
                      resource_type="shareipv4_mapping", resource_id=mapping_id_saved,
                      ip_address=request.client.host if request.client else None)
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        try:
+            result = _reconcile(db)
+        except HTTPException as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Mapping deletion was saved, but gateway reconciliation failed: {exc.detail}. Retry the admin reconcile action.",
+            ) from exc
         return {"status": "deleted", "id": mapping_id_saved, "gateway": result}
 
     @router.get("/admin/mappings")
@@ -317,11 +359,10 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         )).all())
         for expired in rows:
             expired.status = "expired"
-        if rows and _config()["enabled"]:
-            _reconcile(db)
         return len(rows)
 
     _EXPIRE_HANDLER = _expire_cycle
+    _RECONCILE_HANDLER = _reconcile
 
     # Ensure this new model table exists even if the controller's bootstrap ran earlier.
     gen = get_db()
@@ -335,7 +376,17 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
 
 
 def expire_shareipv4_cycle(db: Session) -> int:
-    """Expire ShareIPv4 mappings during the existing controller worker cycle."""
+    """Mark expired mappings inside the caller's transaction; do not touch nftables here."""
     if _EXPIRE_HANDLER is None:
         return 0
     return _EXPIRE_HANDLER(db)
+
+
+def reconcile_shareipv4(db: Session) -> dict:
+    """Apply committed ShareIPv4 state; safe to call periodically from the worker."""
+    if _RECONCILE_HANDLER is None:
+        return {"enabled": False, "skipped": True}
+    cfg = _config()
+    if not cfg["enabled"]:
+        return {"enabled": False, "skipped": True}
+    return _RECONCILE_HANDLER(db)
