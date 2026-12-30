@@ -11,3 +11,6 @@ venv/
 node_modules/
 *.pem
 *.key
+
+*.bak
+*.tmp
