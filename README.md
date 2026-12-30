@@ -49,6 +49,7 @@ Read docs/SHAREIPV4_SETUP.md before enabling the gateway. The gateway must own o
 ## ShareIPv4 endpoints
 
 - GET /shareipv4 — customer portal page
+- GET /shareipv4/admin — admin-only gateway setup page
 - GET /api/v1/shareipv4/status — authenticated gateway readiness summary
 - GET /api/v1/shareipv4
 - POST /api/v1/shareipv4
