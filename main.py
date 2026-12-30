@@ -2760,15 +2760,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="mobile-sheet-body">
         <div style="width:36px;height:4px;background:var(--border-strong);border-radius:999px;margin:0 auto 14px;"></div>
         <div style="display:grid;gap:8px;">
-          <button class="btn btn-secondary" onclick="switchTab('nodes');toggleMoreSheet(false)">VPS / Nodes</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('nodes');toggleMoreSheet(false)">VPS / Nodes</button>
           <button class="btn btn-secondary" onclick="window.location.href='/shareipv4'">My IPs / Manage ShareIPv4</button>
           <button class="btn btn-secondary admin-share-nav" onclick="window.location.href='/shareipv4/admin'">ShareIPv4 Gateway Setup</button>
-          <button class="btn btn-secondary" onclick="switchTab('deployments');toggleMoreSheet(false)">Deployments History</button>
-          <button class="btn btn-secondary" onclick="switchTab('providers');toggleMoreSheet(false)">Providers &amp; Routing</button>
-          <button class="btn btn-secondary" onclick="switchTab('users');toggleMoreSheet(false)">Users</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('deployments');toggleMoreSheet(false)">Deployments History</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('providers');toggleMoreSheet(false)">Providers &amp; Routing</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('users');toggleMoreSheet(false)">Users</button>
           <button class="btn btn-secondary" onclick="switchTab('profile');toggleMoreSheet(false)">My Profile</button>
-          <button class="btn btn-secondary" onclick="switchTab('audit');toggleMoreSheet(false)">Audit Logs &amp; Backups</button>
-          <button class="btn btn-secondary" onclick="switchTab('settings');toggleMoreSheet(false)">Admin Settings</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('audit');toggleMoreSheet(false)">Audit Logs &amp; Backups</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="switchTab('settings');toggleMoreSheet(false)">Admin Settings</button>
           <button class="btn btn-danger" onclick="logout()">Logout</button>
         </div>
       </div>
