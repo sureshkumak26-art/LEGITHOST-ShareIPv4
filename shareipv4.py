@@ -386,7 +386,4 @@ def reconcile_shareipv4(db: Session) -> dict:
     """Apply committed ShareIPv4 state; safe to call periodically from the worker."""
     if _RECONCILE_HANDLER is None:
         return {"enabled": False, "skipped": True}
-    cfg = _config()
-    if not cfg["enabled"]:
-        return {"enabled": False, "skipped": True}
     return _RECONCILE_HANDLER(db)
