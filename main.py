@@ -2141,7 +2141,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <span class="kbd">⌘ K</span>
         </button>
 
-        <div class="nav-group">Platform</div>
+        <div class="nav-group customer-nav hidden" id="customer-ip-nav">My IP Services</div>
+        <a class="nav-btn customer-nav hidden" id="customer-my-ips" href="/shareipv4" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
+          My IPs · View Endpoints
+        </a>
+        <a class="nav-btn customer-nav hidden" id="customer-manage-ips" href="/shareipv4" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="3"/></svg>
+          Manage ShareIPv4
+        </a>
+        <div class="nav-group admin-share-nav">Platform</div>
         <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           Dashboard
@@ -2154,7 +2163,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
           IP Inventory
         </button>
-        <button class="nav-btn" data-tab="nodes" onclick="switchTab('nodes')">
+        <button class="nav-btn admin-share-nav" data-tab="nodes" onclick="switchTab('nodes')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/></svg>
           VPS / Nodes
         </button>
@@ -2179,7 +2188,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           My Profile
         </button>
 
-        <div class="nav-group">System</div>
+        <div class="nav-group admin-share-nav">ShareIPv4 Gateway</div>
+        <button class="nav-btn admin-share-nav" type="button" onclick="window.open('/shareipv4/admin','_blank')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg>
+          ShareIPv4 Setup
+        </button>
+        <button class="nav-btn admin-share-nav" type="button" onclick="switchTab('nodes')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/></svg>
+          Node Setup
+        </button>
+        <div class="nav-group admin-share-nav">System</div>
         <button class="nav-btn" data-tab="audit" onclick="switchTab('audit')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           Audit &amp; Backups
@@ -2743,6 +2761,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div style="width:36px;height:4px;background:var(--border-strong);border-radius:999px;margin:0 auto 14px;"></div>
         <div style="display:grid;gap:8px;">
           <button class="btn btn-secondary" onclick="switchTab('nodes');toggleMoreSheet(false)">VPS / Nodes</button>
+          <button class="btn btn-secondary" onclick="window.location.href='/shareipv4'">My IPs / Manage ShareIPv4</button>
+          <button class="btn btn-secondary admin-share-nav" onclick="window.location.href='/shareipv4/admin'">ShareIPv4 Gateway Setup</button>
           <button class="btn btn-secondary" onclick="switchTab('deployments');toggleMoreSheet(false)">Deployments History</button>
           <button class="btn btn-secondary" onclick="switchTab('providers');toggleMoreSheet(false)">Providers &amp; Routing</button>
           <button class="btn btn-secondary" onclick="switchTab('users');toggleMoreSheet(false)">Users</button>
@@ -2927,6 +2947,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById("user-avatar").textContent=(u.username||"A")[0].toUpperCase();
       const isCust=u.role==="customer";
       const adminTabs=new Set(["overview","deploy","inventory","nodes","deployments","providers","users","audit","settings"]);
+      document.querySelectorAll(".customer-nav").forEach(el=>el.classList.toggle("hidden", !isCust));
+      document.querySelectorAll(".admin-share-nav").forEach(el=>el.classList.toggle("hidden", isCust));
       document.querySelectorAll(".nav-btn[data-tab],.m-nav-btn[data-tab]").forEach(b=>{
         if(adminTabs.has(b.dataset.tab)) b.classList.toggle("hidden", isCust);
       });
