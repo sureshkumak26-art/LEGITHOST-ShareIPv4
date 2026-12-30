@@ -12,6 +12,26 @@ LEGITHOST ShareIPv4 is an extension to the existing FastAPI IPv4 control plane. 
 - Gateway packet forwarding is opt-in and defaults to disabled. Database changes are committed before nftables reconciliation; periodic worker reconciliation repairs drift and skips unchanged rulesets.
 - A responsive customer portal is served at `/shareipv4`; it supports endpoint creation, listing, copy, enable/disable, delete and expiry visibility.
 
+## One-click Ubuntu 22.04 installation
+
+From an existing checkout, run:
+
+```bash
+sudo bash install.sh
+```
+
+Or install from the repository in one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sureshkumak26-art/LEGITHOST-ShareIPv4/feature/one-click-installer/install.sh | sudo bash
+```
+
+The installer creates a Python virtual environment, installs requirements, prepares a private `.env`, installs and enables the LEGITHOST controller and worker systemd services, and checks the dashboard over HTTP. It preserves existing application settings, creates runtime cryptographic keys on first startup, and does not print secrets.
+
+**Safety defaults:** ShareIPv4 forwarding, host network auto-configuration, and the TLS tunnel gateway remain disabled. The installer does not change UFW or provider firewall rules. Open the configured controller TCP port in your provider firewall only when you intend to expose the dashboard.
+
+The first registered account becomes the superadmin. Keep the `.env` file and `data/` directory private.
+
 ## Install / integrate
 
 On Ubuntu 22.04, from the repository directory:
