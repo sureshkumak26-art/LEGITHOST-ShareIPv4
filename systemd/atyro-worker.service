@@ -1,0 +1,15 @@
+[Unit]
+Description=Atyro Cloud IPv4 Background Worker
+After=atyro-controller.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/atyro-ipv4
+EnvironmentFile=/opt/atyro-ipv4/.env
+ExecStart=/opt/atyro-ipv4/.venv/bin/python /opt/atyro-ipv4/main.py worker
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
