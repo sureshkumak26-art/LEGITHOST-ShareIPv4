@@ -132,6 +132,11 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         page = Path(__file__).with_name("shareipv4_customer.html")
         return HTMLResponse(page.read_text(encoding="utf-8"))
 
+    @app.get("/shareipv4/admin", response_class=HTMLResponse, include_in_schema=False)
+    def shareipv4_admin_dashboard(user=Depends(require_role("superadmin", "operator"))):
+        page = Path(__file__).with_name("shareipv4_admin.html")
+        return HTMLResponse(page.read_text(encoding="utf-8"))
+
     def db_session():
         yield from get_db()
 
