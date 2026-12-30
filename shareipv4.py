@@ -4,7 +4,6 @@ This module is loaded by main.py through scripts/enable_shareipv4.py.
 Firewall changes are opt-in: SHAREIPV4_ENABLED must be true.
 Only the dedicated inet legithost_shareipv4 table is managed.
 """
-from __future__ import annotations
 
 import datetime as dt
 import ipaddress
@@ -16,7 +15,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 
@@ -207,30 +206,19 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         if not customer or customer.status != "active":
             raise HTTPException(status_code=403, detail="Customer account is not active")
         target = _validate_target(body.target_ipv4, body.target_port, cfg)
-        count = db.scalar(select(PortMapping).where(
+        count = db.scalar(select(func.count()).select_from(PortMapping).where(
             PortMapping.customer_id == customer_id,
             PortMapping.status == "active",
             PortMapping.expires_at > _now()
-        ))
-        if count is not None:
-            # scalar() returns the first row; use a count query below instead.
-            from sqlalchemy import func
-            count = db.scalar(select(func.count()).select_from(PortMapping).where(
-                PortMapping.customer_id == customer_id,
-                PortMapping.status == "active",
-                PortMapping.expires_at > _now()
-            )) or 0
-        else:
-            count = 0
+        )) or 0
         if count >= cfg["max_per_customer"]:
             raise HTTPException(status_code=409, detail="Customer mapping limit reached")
         public = str(ipaddress.IPv4Address(cfg["public_ip"]))
         selected = None
         # Bounded deterministic scan; DB uniqueness protects concurrent allocators.
-        from sqlalchemy import func
         used = set(db.scalars(select(PortMapping.public_port).where(
             PortMapping.public_ipv4 == public, PortMapping.protocol == body.protocol,
-            PortMapping.status == "active", PortMapping.expires_at > _now()
+            PortMapping.status.in_(("active", "disabled")), PortMapping.expires_at > _now()
         )).all())
         for port in range(cfg["port_min"], cfg["port_max"] + 1):
             if port not in used:
