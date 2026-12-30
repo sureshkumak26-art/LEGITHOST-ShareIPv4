@@ -155,9 +155,19 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
 
     def _reconcile(db: Session) -> dict:
         cfg = _config()
-        _validate_gateway(cfg)
         if shutil.which("nft") is None:
-            raise HTTPException(status_code=503, detail="nftables binary is not installed on this gateway")
+            raise HTTPException(status_code=503, detail="nftables binary is not installed; gateway state cannot be reconciled safely")
+        if not cfg["enabled"]:
+            # Disabling ShareIPv4 must remove only our dedicated table so old DNAT
+            # rules cannot remain active after the feature is switched off.
+            exists = subprocess.run(["nft", "list", "table", "inet", TABLE], capture_output=True, text=True)
+            if exists.returncode != 0:
+                return {"enabled": False, "applied_mappings": 0, "table": TABLE, "changed": False}
+            removed = subprocess.run(["nft", "delete", "table", "inet", TABLE], capture_output=True, text=True)
+            if removed.returncode != 0:
+                raise HTTPException(status_code=503, detail=f"Could not remove disabled ShareIPv4 nftables table: {removed.stderr[-500:]}")
+            return {"enabled": False, "applied_mappings": 0, "table": TABLE, "changed": True}
+        _validate_gateway(cfg)
         try:
             public = str(ipaddress.IPv4Address(cfg["public_ip"]))
         except ValueError:
