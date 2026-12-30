@@ -10,11 +10,13 @@ import hashlib
 import ipaddress
 import os
 import re
+from pathlib import Path
 import shutil
 import subprocess
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -125,6 +127,11 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
 
     router = APIRouter(prefix="/api/v1/shareipv4", tags=["ShareIPv4"])
 
+    @app.get("/shareipv4", response_class=HTMLResponse, include_in_schema=False)
+    def shareipv4_customer_dashboard():
+        page = Path(__file__).with_name("shareipv4_customer.html")
+        return HTMLResponse(page.read_text(encoding="utf-8"))
+
     def db_session():
         yield from get_db()
 
@@ -211,6 +218,19 @@ def install_shareipv4(*, app, Base, get_db, require_role, get_current_admin, Adm
         if result.returncode != 0:
             raise HTTPException(status_code=503, detail=f"nftables reconciliation failed: {result.stderr[-500:]}")
         return {"applied_mappings": len(rows), "table": TABLE, "changed": True}
+
+    @router.get("/status")
+    def customer_gateway_status(user=Depends(get_current_admin)):
+        cfg = _config()
+        return {
+            "enabled": cfg["enabled"],
+            "gateway_configured": bool(
+                cfg["public_ip"] and cfg["interface"] and cfg["allowed"]
+                and shutil.which("nft")
+            ),
+            "port_range": [cfg["port_min"], cfg["port_max"]],
+            "max_per_customer": cfg["max_per_customer"],
+        }
 
     @router.get("")
     def list_my_mappings(user=Depends(get_current_admin), db: Session = Depends(db_session)):
