@@ -3843,6 +3843,14 @@ def dashboard_index():
     return HTMLResponse(DASHBOARD_HTML)
 
 
+@app.get("/shareipv4/admin", response_class=HTMLResponse)
+def shareipv4_admin_page():
+    page = Path(__file__).resolve().parent / "shareipv4_admin.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="ShareIPv4 admin page not installed")
+    return HTMLResponse(page.read_text(encoding="utf-8"))
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return Response(status_code=204)
