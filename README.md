@@ -10,7 +10,8 @@ LEGITHOST ShareIPv4 is an extension to the existing FastAPI IPv4 control plane. 
 - ShareIPv4 backend API is added in shareipv4.py.
 - The integration patcher adds its router and worker expiry hook to main.py.
 - Gateway packet forwarding is opt-in and defaults to disabled.
-- The embedded dashboard UI for ShareIPv4 is the next development step; the API can be tested first.
+- Customer and admin ShareIPv4 pages are served at `/shareipv4` and `/shareipv4/admin`.
+- Run `bash scripts/gateway-preflight.sh` for read-only local gateway checks before configuring forwarding.
 
 ## Install / integrate
 
