@@ -8,9 +8,9 @@ LEGITHOST ShareIPv4 is an extension to the existing FastAPI IPv4 control plane. 
 
 - Existing IPv4 controller, provider, pool, node, enrollment and deployment features remain the foundation.
 - ShareIPv4 backend API is added in shareipv4.py.
-- The integration patcher adds its router and worker expiry hook to main.py.
-- Gateway packet forwarding is opt-in and defaults to disabled.
-- The embedded dashboard UI for ShareIPv4 is the next development step; the API can be tested first.
+- `main.py` loads the private project `.env`, registers the ShareIPv4 router, and reconciles committed state from the worker.
+- Gateway packet forwarding is opt-in and defaults to disabled. Database changes are committed before nftables reconciliation; periodic worker reconciliation repairs drift and skips unchanged rulesets.
+- A responsive customer portal is served at `/shareipv4`; it supports endpoint creation, listing, copy, enable/disable, delete and expiry visibility.
 
 ## Install / integrate
 
@@ -19,7 +19,7 @@ On Ubuntu 22.04, from the repository directory:
     python3 -m venv .venv
     . .venv/bin/activate
     pip install -r requirements.txt
-    python3 scripts/enable_shareipv4.py
+    python3 scripts/enable_shareipv4.py  # safe/idempotent on already integrated checkouts
     python3 -m py_compile main.py shareipv4.py
 
 Keep the real .env private. Use .env.example as a template. Do not commit passwords, tokens, keys, certificates, or database files.
@@ -48,6 +48,9 @@ Read docs/SHAREIPV4_SETUP.md before enabling the gateway. The gateway must own o
 
 ## ShareIPv4 endpoints
 
+- GET /shareipv4 — customer portal page
+- GET /shareipv4/admin — admin-only gateway setup page
+- GET /api/v1/shareipv4/status — authenticated gateway readiness summary
 - GET /api/v1/shareipv4
 - POST /api/v1/shareipv4
 - PATCH /api/v1/shareipv4/{mapping_id}
