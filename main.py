@@ -45,6 +45,7 @@ import uuid
 from abc import ABC, abstractmethod
 from collections import deque
 from contextlib import asynccontextmanager
+from dotenv import load_dotenv
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from pathlib import Path
@@ -79,6 +80,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("atyro")
+
+# Load the private project .env for both Pydantic settings and extensions using os.getenv.
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 __version__ = "1.0.0"
 
@@ -3763,6 +3767,21 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.env == "development" else None,
 )
 
+
+# LEGITHOST ShareIPv4 API extension
+from shareipv4 import install_shareipv4, expire_shareipv4_cycle, reconcile_shareipv4
+
+install_shareipv4(
+    app=app,
+    Base=Base,
+    get_db=get_db,
+    require_role=require_role,
+    get_current_admin=get_current_admin,
+    AdminUser=AdminUser,
+    Customer=Customer,
+    record_audit=record_audit,
+)
+
 _AUTH_RATE_BUCKETS: dict[str, list[float]] = {}
 _AUTH_RATE_LOCK = threading.Lock()
 
@@ -6389,6 +6408,10 @@ def trigger_backup(db: Session = Depends(get_db), admin: AdminUser = Depends(req
 
 def run_worker_cycle(db: Session) -> dict[str, int]:
     now = _utcnow()
+    try:
+        expire_shareipv4_cycle(db)
+    except Exception as exc:
+        logger.warning("ShareIPv4 expiry cycle failed: %s", exc)
     cutoff = now - datetime.timedelta(seconds=settings.heartbeat_timeout_seconds)
     stale_nodes = 0
     for node in db.scalars(select(Node).where(Node.status == "online")).all():
@@ -6455,6 +6478,12 @@ def run_worker_cycle(db: Session) -> dict[str, int]:
             ip_o.released_at = now
             ip_o.version += 1
     db.commit()
+    # Reconcile only after the worker transaction is committed. The reconciler uses
+    # a ruleset signature to avoid rewriting nftables when nothing has changed.
+    try:
+        reconcile_shareipv4(db)
+    except Exception as exc:
+        logger.warning("ShareIPv4 gateway reconciliation failed: %s", exc)
     return {"stale_nodes_marked": stale_nodes, "expired_tokens_cleaned": expired_tokens, "expired_or_quota_released": expired_or_over}
 
 
