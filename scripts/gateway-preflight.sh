@@ -2,7 +2,7 @@
 # Read-only LEGITHOST gateway preflight. Does not change routes, firewall, sysctl or services.
 set -uo pipefail
 
-ROOT="\${APP_DIR:-$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd -P)}"
+ROOT="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)}"
 ENV_FILE="$ROOT/.env"
 WARNINGS=0
 FAILURES=0
@@ -30,7 +30,7 @@ env_value(){
     }' "$ENV_FILE"
 }
 
-is_true(){ [[ "\${1,,}" == "1" || "\${1,,}" == "true" || "\${1,,}" == "yes" ]]; }
+is_true(){ [[ "${1,,}" == "1" || "${1,,}" == "true" || "${1,,}" == "yes" ]]; }
 
 section "LEGITHOST gateway preflight (READ ONLY)"
 printf 'Project: %s\n' "$ROOT"
@@ -46,14 +46,14 @@ PUBLIC_IF="$(env_value SHAREIPV4_INTERFACE)"
 TARGET_CIDRS="$(env_value SHAREIPV4_ALLOWED_TARGET_CIDRS)"
 TLS_ENABLED="$(env_value ATYRO_TLS_GATEWAY_ENABLED)"
 CTRL_PORT="$(env_value ATYRO_PORT)"
-CTRL_PORT="\${CTRL_PORT:-8080}"
+CTRL_PORT="${CTRL_PORT:-8080}"
 
 section "Configuration"
-printf 'SHAREIPV4_ENABLED=%s\n' "\${SHARE_ENABLED:-<unset>}"
-printf 'SHAREIPV4_PUBLIC_IPV4=%s\n' "\${PUBLIC_IP:-<unset>}"
-printf 'SHAREIPV4_INTERFACE=%s\n' "\${PUBLIC_IF:-<unset>}"
-printf 'SHAREIPV4_ALLOWED_TARGET_CIDRS=%s\n' "\${TARGET_CIDRS:-<unset>}"
-printf 'ATYRO_TLS_GATEWAY_ENABLED=%s\n' "\${TLS_ENABLED:-<unset>}"
+printf 'SHAREIPV4_ENABLED=%s\n' "${SHARE_ENABLED:-<unset>}"
+printf 'SHAREIPV4_PUBLIC_IPV4=%s\n' "${PUBLIC_IP:-<unset>}"
+printf 'SHAREIPV4_INTERFACE=%s\n' "${PUBLIC_IF:-<unset>}"
+printf 'SHAREIPV4_ALLOWED_TARGET_CIDRS=%s\n' "${TARGET_CIDRS:-<unset>}"
+printf 'ATYRO_TLS_GATEWAY_ENABLED=%s\n' "${TLS_ENABLED:-<unset>}"
 printf 'ATYRO_PORT=%s\n' "$CTRL_PORT"
 
 if is_true "$SHARE_ENABLED"; then
@@ -79,7 +79,7 @@ section "Interfaces and routes"
 if command -v ip >/dev/null 2>&1; then
   ip -brief -4 address || true
   DEFAULT_IF="$(ip -4 route show default 2>/dev/null | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')"
-  printf 'Default route interface: %s\n' "\${DEFAULT_IF:-<none>}"
+  printf 'Default route interface: %s\n' "${DEFAULT_IF:-<none>}"
   if [[ -n "$PUBLIC_IF" ]]; then
     if ip link show dev "$PUBLIC_IF" >/dev/null 2>&1; then
       pass "Configured interface $PUBLIC_IF exists"
@@ -99,7 +99,7 @@ fi
 section "Public egress and forwarding"
 if command -v curl >/dev/null 2>&1; then
   EGRESS_IP="$(curl -4fsS --connect-timeout 3 --max-time 6 https://api.ipify.org 2>/dev/null || true)"
-  printf 'Observed public egress IPv4: %s\n' "\${EGRESS_IP:-<unavailable>}"
+  printf 'Observed public egress IPv4: %s\n' "${EGRESS_IP:-<unavailable>}"
   if [[ -n "$PUBLIC_IP" && -n "$EGRESS_IP" && "$PUBLIC_IP" == "$EGRESS_IP" ]]; then
     pass "Configured public IPv4 matches egress IPv4"
   elif [[ -n "$PUBLIC_IP" && -n "$EGRESS_IP" ]]; then
